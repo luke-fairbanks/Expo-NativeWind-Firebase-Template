@@ -1,0 +1,35 @@
+{
+  "tabs": {
+    "home": "Inicio",
+    "calendar": "Calendario",
+    "people": "Personas",
+    "map": "Mapa",
+    "sync": "Sincronizar"
+  },
+  "calendar": {
+    "titleToday": "Hoy",
+    "noEvents": "Aún no hay planes. Agrega algo intencional.",
+    "addEvent": "Agregar Evento",
+    "editEvent": "Editar Evento",
+    "startTime": "Hora de Inicio",
+    "endTime": "Hora de Fin",
+    "allDay": "Todo el Día",
+    "category": "Categoría",
+    "description": "Descripción",
+    "save": "Guardar",
+    "delete": "Eliminar",
+    "title": "Título"
+  },
+  "categories": {
+    "spiritual": "Espiritual",
+    "school": "Escuela",
+    "work": "Trabajo",
+    "service": "Servicio",
+    "social": "Social",
+    "health": "Salud",
+    "other": "Otro"
+  },
+  "common": {
+    "comingSoon": "Próximamente"
+  }
+}

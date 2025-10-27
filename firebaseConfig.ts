@@ -2,8 +2,13 @@
 // This file initializes Firebase once and exports the instances you can use everywhere.
 
 import { initializeApp, getApps, getApp, FirebaseApp } from "firebase/app";
-import { getAuth, initializeAuth, getReactNativePersistence, Auth } from "firebase/auth";
-import { getFirestore, Firestore } from "firebase/firestore";
+import { getAuth, Auth, initializeAuth, getReactNativePersistence} from "firebase/auth";
+import {
+  getFirestore,
+  Firestore,
+  initializeFirestore,
+  memoryLocalCache
+} from "firebase/firestore";
 // AsyncStorage is required for Firebase Auth persistence in React Native
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
@@ -25,12 +30,16 @@ if (!getApps().length) {
 
   app = initializeApp(firebaseConfig);
 
-  // In React Native you must manually init Auth with persistence:
+  // Get Auth instance (persistence is automatic in React Native via AsyncStorage)
   auth = initializeAuth(app, {
-    persistence: getReactNativePersistence(AsyncStorage),
+    persistence: getReactNativePersistence(AsyncStorage)
   });
 
-  db = getFirestore(app);
+  // Initialize Firestore with explicit memory cache for React Native
+  // This suppresses the IndexedDB warning
+  db = initializeFirestore(app, {
+    localCache: memoryLocalCache()
+  });
 } else {
   app = getApp();
   auth = getAuth(app);

@@ -1,14 +1,15 @@
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaView } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import './global.css';
+import './src/localization/i18n';
 
 import { useEffect, useState } from "react";
 import { onAuthStateChanged, User } from "firebase/auth";
 import { auth } from "./firebaseConfig";
 
 import AuthScreen from "./screens/AuthScreen";
-import HomeScreen from "./screens/HomeScreen";
+import AppNavigator from "./src/navigation/AppNavigator";
 
 export default function App() {
   const [user, setUser] = useState<User | null>(auth.currentUser);
@@ -27,9 +28,9 @@ export default function App() {
   }
 
   return (
-    <SafeAreaView className="flex-1">
-      {!user ? <AuthScreen /> : <HomeScreen />}
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      {!user ? <AuthScreen /> : <AppNavigator />}
       <StatusBar style="auto" />
-    </SafeAreaView>
+    </GestureHandlerRootView>
   );
 }

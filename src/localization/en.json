@@ -1,0 +1,35 @@
+{
+  "tabs": {
+    "home": "Home",
+    "calendar": "Calendar",
+    "people": "People",
+    "map": "Map",
+    "sync": "Sync"
+  },
+  "calendar": {
+    "titleToday": "Today",
+    "noEvents": "No plans yet. Add something intentional.",
+    "addEvent": "Add Event",
+    "editEvent": "Edit Event",
+    "startTime": "Start Time",
+    "endTime": "End Time",
+    "allDay": "All Day",
+    "category": "Category",
+    "description": "Description",
+    "save": "Save",
+    "delete": "Delete",
+    "title": "Title"
+  },
+  "categories": {
+    "spiritual": "Spiritual",
+    "school": "School",
+    "work": "Work",
+    "service": "Service",
+    "social": "Social",
+    "health": "Health",
+    "other": "Other"
+  },
+  "common": {
+    "comingSoon": "Coming Soon"
+  }
+}

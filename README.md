@@ -14,7 +14,7 @@ A production-ready template for React Native apps with Firebase authentication a
 ## Project Structure
 
 ```
-expo-nativewind-firebase-template/
+PMG-v2/
 ├── app/                    # Legacy screens (can be removed)
 ├── screens/                # Main application screens
 │   ├── AuthScreen.tsx      # Sign in / Sign up screen
