@@ -1,0 +1,42 @@
+{
+  "tabs.home": "Início",
+  "tabs.calendar": "Calendário",
+  "tabs.people": "Pessoas",
+  "tabs.map": "Mapa",
+  "tabs.sync": "Sincronizar",
+
+  "calendar.titleToday": "Hoje",
+  "calendar.noEvents": "Ainda não há planos. Adicione algo intencional.",
+  "calendar.addEvent": "Adicionar Evento",
+  "calendar.editEvent": "Editar Evento",
+  "calendar.startTime": "Hora de Início",
+  "calendar.endTime": "Hora de Fim",
+  "calendar.allDay": "Dia Todo",
+  "calendar.category": "Categoria",
+  "calendar.description": "Descrição",
+  "calendar.save": "Salvar",
+  "calendar.delete": "Excluir",
+  "calendar.title": "Título",
+  "calendar.cancel": "Cancelar",
+
+  "categories.spiritual": "Espiritual",
+  "categories.school": "Escola",
+  "categories.work": "Trabalho",
+  "categories.service": "Serviço",
+  "categories.social": "Social",
+  "categories.health": "Saúde",
+  "categories.other": "Outro",
+
+  "common.comingSoon": "Em Breve",
+  "common.loading": "Carregando...",
+  "common.error": "Erro",
+  "common.retry": "Tentar Novamente",
+
+  "days.sun": "Dom",
+  "days.mon": "Seg",
+  "days.tue": "Ter",
+  "days.wed": "Qua",
+  "days.thu": "Qui",
+  "days.fri": "Sex",
+  "days.sat": "Sáb"
+}
