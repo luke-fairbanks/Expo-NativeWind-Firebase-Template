@@ -51,6 +51,8 @@ export default function EditableEventBlock({
   const topHandleY = useSharedValue(0);
   const bottomHandleY = useSharedValue(0);
   const isGestureActive = useSharedValue(false);
+  const isDraggingOrResizing = useSharedValue(false);
+  const isAwaitingSync = useSharedValue(false);
   const actionBarOpacity = useSharedValue(isEditing ? 1 : 0);
   const actionBarScale = useSharedValue(isEditing ? 1 : 0.8);
 
@@ -59,17 +61,15 @@ export default function EditableEventBlock({
     console.log('[EFFECT - TIME CHANGE] New times:', event.start, event.end);
     startTimeRef.current = event.start;
     endTimeRef.current = event.end;
-  }, [event.start, event.end]);
-
-  // No longer needed - not using optimistic positions
-  // useEffect(() => { ... }, [optimisticPositions, event.id]);
-
-  // Safety net: ensure all offsets are zeroed when times change
-  useEffect(() => {
-    console.log('[EFFECT - ZERO OFFSETS] Zeroing all offsets for event', event.id);
-    dragOffsetY.value = 0;
-    topHandleY.value = 0;
-    bottomHandleY.value = 0;
+    console.log('[EFFECT - STATE SYNC] Clearing offsets and flags for', event.id);
+    runOnUI(() => {
+      'worklet';
+      dragOffsetY.value = 0;
+      topHandleY.value = 0;
+      bottomHandleY.value = 0;
+      isDraggingOrResizing.value = false;
+      isAwaitingSync.value = false;
+    })();
   }, [event.start, event.end]);
 
 
@@ -88,17 +88,23 @@ export default function EditableEventBlock({
   const resetTopHandleY = () => {
     'worklet';
     topHandleY.value = 0;
+    isDraggingOrResizing.value = false;
+    isAwaitingSync.value = false;
   };
 
   const resetBottomHandleY = () => {
     'worklet';
     bottomHandleY.value = 0;
+    isDraggingOrResizing.value = false;
+    isAwaitingSync.value = false;
   };
 
   // Helper function to zero drag offset (worklet)
   const resetDragOffsetY = () => {
     'worklet';
     dragOffsetY.value = 0;
+    isDraggingOrResizing.value = false;
+    isAwaitingSync.value = false;
   };
 
   // Helper functions for time calculations (called from JS thread via runOnJS)
@@ -119,14 +125,21 @@ export default function EditableEventBlock({
 
       console.log('[DRAG END JS] Calculated new times:', { newStartTime, newEndTime });
 
-      // Update local Zustand state IMMEDIATELY (instant visual update)
-      updateLocalEvent(event.id, { start: newStartTime, end: newEndTime });
-      // Note: dragOffsetY already zeroed in gesture onEnd handler
-
-      // Cancel any pending Firestore update
-      if (firestoreUpdateTimeoutRef.current) {
-        clearTimeout(firestoreUpdateTimeoutRef.current);
+      const hasChanged = newStartTime !== baseStartTime || newEndTime !== baseEndTime;
+      if (!hasChanged) {
+        runOnUI(() => {
+          'worklet';
+          dragOffsetY.value = 0;
+          isAwaitingSync.value = false;
+        })();
+        return;
       }
+
+      // Keep transform active until updated times propagate through local state
+      runOnUI(() => {
+        'worklet';
+        isAwaitingSync.value = true;
+      })();
 
       // Debounce Firestore update - only update after 500ms of no dragging
       console.log('[DRAG END JS] Scheduling Firestore update (debounced 500ms)...');
@@ -159,8 +172,16 @@ export default function EditableEventBlock({
 
       // Don't allow start time to go past end time
       if (newStart < originalEnd - 15) {
+        if (newStart === originalStart) {
+          runOnUI(resetTopHandleY)();
+          return;
+        }
         const newStartTime = calculateNewTime(startTimeRef.current, newStart);
         console.log('New start time:', newStartTime);
+        runOnUI(() => {
+          'worklet';
+          isAwaitingSync.value = true;
+        })();
         onUpdateTime(event.id, newStartTime, endTimeRef.current);
       } else {
         // Reset immediately if validation failed
@@ -191,8 +212,16 @@ export default function EditableEventBlock({
 
       // Don't allow end time to go before start time
       if (newEnd > originalStart + 15) {
+        if (newEnd === originalEnd) {
+          runOnUI(resetBottomHandleY)();
+          return;
+        }
         const newEndTime = calculateNewTime(endTimeRef.current, newEnd);
         console.log('New end time:', newEndTime);
+        runOnUI(() => {
+          'worklet';
+          isAwaitingSync.value = true;
+        })();
         onUpdateTime(event.id, startTimeRef.current, newEndTime);
       } else {
         // Reset immediately if validation failed
@@ -236,6 +265,9 @@ export default function EditableEventBlock({
     .onBegin(() => {
       'worklet';
       isGestureActive.value = true;
+      isDraggingOrResizing.value = true;
+      actionBarOpacity.value = withTiming(0, { duration: 150 });
+      actionBarScale.value = withTiming(0.8, { duration: 150 });
     })
     .onUpdate((e) => {
       'worklet';
@@ -247,19 +279,21 @@ export default function EditableEventBlock({
       const finalTY = e.translationY;
       const deltaMinutes = pixelsToMinutes(finalTY);
       const snappedMinutes = snapMinutes(deltaMinutes);
+      const snappedPixels = minutesToPixels(snappedMinutes);
 
       console.log('[DRAG END] finalTY:', finalTY, 'snappedMinutes:', snappedMinutes);
 
-      // Zero offset immediately since we're updating Zustand state
-      dragOffsetY.value = 0;
-
-      // Call JS handler to update Zustand + Firestore
+      dragOffsetY.value = snappedPixels;
+      isDraggingOrResizing.value = false;
+      isAwaitingSync.value = true;
       runOnJS(handleDragEnd)(snappedMinutes);
     })
     .onFinalize(() => {
       'worklet';
       isGestureActive.value = false;
-    });  // Top handle: resize start time
+    });
+
+  // Top handle: resize start time
   const topHandleGesture = Gesture.Pan()
     .manualActivation(true)
     .onTouchesDown((e, manager) => {
@@ -269,6 +303,9 @@ export default function EditableEventBlock({
     .onBegin(() => {
       'worklet';
       isGestureActive.value = true;
+      isDraggingOrResizing.value = true;
+      actionBarOpacity.value = withTiming(0, { duration: 150 });
+      actionBarScale.value = withTiming(0.8, { duration: 150 });
     })
     .onUpdate((e) => {
       'worklet';
@@ -276,11 +313,13 @@ export default function EditableEventBlock({
     })
     .onEnd((e) => {
       'worklet';
-      // Calculate snapped minutes
-      const deltaMinutes = (e.translationY / HOUR_HEIGHT) * 60;
-      const snappedMinutes = Math.round(deltaMinutes / SNAP_INTERVAL) * SNAP_INTERVAL;
+      const deltaMinutes = pixelsToMinutes(e.translationY);
+      const snappedMinutes = snapMinutes(deltaMinutes);
+      const snappedPixels = minutesToPixels(snappedMinutes);
 
-      // Don't reset topHandleY - let useEffect do it
+      topHandleY.value = snappedPixels;
+      isDraggingOrResizing.value = false;
+      isAwaitingSync.value = true;
       runOnJS(handleTopHandleEnd)(snappedMinutes);
     })
     .onFinalize(() => {
@@ -298,6 +337,9 @@ export default function EditableEventBlock({
     .onBegin(() => {
       'worklet';
       isGestureActive.value = true;
+      isDraggingOrResizing.value = true;
+      actionBarOpacity.value = withTiming(0, { duration: 150 });
+      actionBarScale.value = withTiming(0.8, { duration: 150 });
     })
     .onUpdate((e) => {
       'worklet';
@@ -305,11 +347,13 @@ export default function EditableEventBlock({
     })
     .onEnd((e) => {
       'worklet';
-      // Calculate snapped minutes
-      const deltaMinutes = (e.translationY / HOUR_HEIGHT) * 60;
-      const snappedMinutes = Math.round(deltaMinutes / SNAP_INTERVAL) * SNAP_INTERVAL;
+      const deltaMinutes = pixelsToMinutes(e.translationY);
+      const snappedMinutes = snapMinutes(deltaMinutes);
+      const snappedPixels = minutesToPixels(snappedMinutes);
 
-      // Don't reset bottomHandleY - let useEffect do it
+      bottomHandleY.value = snappedPixels;
+      isDraggingOrResizing.value = false;
+      isAwaitingSync.value = true;
       runOnJS(handleBottomHandleEnd)(snappedMinutes);
     })
     .onFinalize(() => {
@@ -319,10 +363,15 @@ export default function EditableEventBlock({
 
   const composedGesture = Gesture.Simultaneous(longPressGesture, dragGesture);
 
-  // Animated style for drag offset - applied as transform for smooth UI thread animation
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: dragOffsetY.value }],
-  }));
+  // Animated style for drag offset - keep transforms while actively editing or waiting for state sync
+  const animatedStyle = useAnimatedStyle(() => {
+    if (isDraggingOrResizing.value || isAwaitingSync.value) {
+      return {
+        transform: [{ translateY: dragOffsetY.value }],
+      };
+    }
+    return {};
+  });
 
   const topHandleStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: topHandleY.value }],

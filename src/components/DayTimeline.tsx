@@ -11,6 +11,7 @@ import { addDays, subDays } from '../utils/date';
 import dayjs from 'dayjs';
 import { HOUR_HEIGHT } from '@/utils/timelineMath';
 import Animated, { useSharedValue, useAnimatedStyle } from 'react-native-reanimated';
+import { CATEGORY_COLORS } from '../utils/colors';
 
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
@@ -24,6 +25,8 @@ interface DayTimelineProps {
 export default function DayTimeline({ onEventPress, onCreateEvent, viewMode = 'timeline' }: DayTimelineProps) {
   const selectedDate = useCalendarStore((state) => state.selectedDate);
   const setSelectedDate = useCalendarStore((state) => state.setSelectedDate);
+  const editingEventId = useCalendarStore((state) => state.editingEventId);
+  const setEditingEventId = useCalendarStore((state) => state.setEditingEventId);
   // No longer needed - local state is source of truth
   // const optimisticPositions = useCalendarStore((state) => state.optimisticPositions);
   // const clearOptimisticPosition = useCalendarStore((state) => state.clearOptimisticPosition);
@@ -95,8 +98,8 @@ export default function DayTimeline({ onEventPress, onCreateEvent, viewMode = 't
   const handleUpdateTime = async (eventId: string, newStart: string, newEnd: string) => {
     try {
       console.log('[UPDATE TIME] Updating local event immediately:', { eventId, newStart, newEnd });
-
-      // Update local Zustand state IMMEDIATELY (source of truth for rendering)
+      // Update local Zustand state. This will trigger the re-render that
+      // moves the event container to its new `top` position.
       updateLocalEvent(eventId, { start: newStart, end: newEnd });
 
       // Update Firestore in background (just for persistence)
@@ -158,6 +161,8 @@ export default function DayTimeline({ onEventPress, onCreateEvent, viewMode = 't
         viewMode={viewMode}
         handleUpdateTime={handleUpdateTime}
         handleDelete={handleDelete}
+        editingEventId={editingEventId}
+        setEditingEventId={setEditingEventId}
       />
     );
   };
@@ -198,6 +203,8 @@ interface DayContentProps {
   viewMode: 'timeline' | 'list';
   handleUpdateTime: (eventId: string, newStart: string, newEnd: string) => Promise<void>;
   handleDelete: (eventId: string, dayId: string) => Promise<void>;
+  editingEventId: string | null;
+  setEditingEventId: (id: string | null) => void;
 }
 
 const DayContent = React.memo(({
@@ -208,6 +215,8 @@ const DayContent = React.memo(({
   viewMode,
   handleUpdateTime,
   handleDelete,
+  editingEventId,
+  setEditingEventId,
 }: DayContentProps) => {
   const { t } = useTranslation();
   // No longer needed - local state is source of truth
@@ -324,6 +333,11 @@ const DayContent = React.memo(({
   const positionedEvents = calculateEventLayout(events);
 
   const handleHourPress = (hour: number) => {
+    // If an event is being edited, exit edit mode instead of creating new event
+    if (editingEventId) {
+      setEditingEventId(null);
+      return;
+    }
     onCreateEvent(hour);
   };
 
@@ -379,28 +393,56 @@ const DayContent = React.memo(({
           {positionedEvents.map((event) => {
             const widthPercent = 100 / event.totalColumns;
             const leftPercent = widthPercent * event.column;
+            const isEventEditing = editingEventId === event.id;
 
             return (
-              <View
-                key={event.id}
-                style={[
-                  styles.positionedEvent,
-                  {
-                    top: event.top,
-                    height: event.height,
-                    left: `${leftPercent}%`,
-                    width: `${widthPercent}%`,
-                    paddingRight: event.column < event.totalColumns - 1 ? 2 : 0,
-                  },
-                ]}
-              >
-                <EditableEventBlock
-                  event={event}
-                  onPress={() => onEventPress(event)}
-                  onUpdateTime={handleUpdateTime}
-                  onDelete={(eventId) => handleDelete(eventId, dayId)}
-                />
-              </View>
+              <React.Fragment key={event.id}>
+                {/* Ghost element - shows current position with opacity when editing */}
+                {isEventEditing && (
+                  <View
+                    style={[
+                      styles.positionedEvent,
+                      {
+                        top: event.top,
+                        height: event.height,
+                        left: `${leftPercent}%`,
+                        width: `${widthPercent}%`,
+                        paddingRight: event.column < event.totalColumns - 1 ? 2 : 0,
+                        opacity: 0.3,
+                        zIndex: 1,
+                      },
+                    ]}
+                  >
+                    <View style={[styles.ghostEventCard, { borderLeftColor: CATEGORY_COLORS[event.category] || CATEGORY_COLORS.other }]}>
+                      <Text style={styles.ghostTitle} numberOfLines={2} ellipsizeMode="tail">
+                        {event.title}
+                      </Text>
+                    </View>
+                  </View>
+                )}
+                
+                {/* Active editing element - uses SAME position as ghost (updated from Zustand) */}
+                <View
+                  style={[
+                    styles.positionedEvent,
+                    {
+                      top: event.top,
+                      height: event.height,
+                      left: isEventEditing ? 0 : `${leftPercent}%`,
+                      width: isEventEditing ? '100%' : `${widthPercent}%`,
+                      paddingRight: event.column < event.totalColumns - 1 && !isEventEditing ? 2 : 0,
+                      zIndex: isEventEditing ? 1000 : 1,
+                    },
+                  ]}
+                >
+                  <EditableEventBlock
+                    event={event}
+                    onPress={() => onEventPress(event)}
+                    onUpdateTime={handleUpdateTime}
+                    onDelete={(eventId) => handleDelete(eventId, dayId)}
+                  />
+                </View>
+              </React.Fragment>
             );
           })}
         </View>
@@ -468,5 +510,18 @@ const styles = StyleSheet.create({
   positionedEvent: {
     position: 'absolute',
     paddingHorizontal: 2,
+  },
+  ghostEventCard: {
+    backgroundColor: '#e0e0e0',
+    borderRadius: 8,
+    padding: 12,
+    borderLeftWidth: 4,
+    flex: 1,
+    overflow: 'hidden',
+  },
+  ghostTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#666',
   },
 });
